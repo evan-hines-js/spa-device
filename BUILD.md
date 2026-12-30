@@ -72,6 +72,7 @@ Linux build host, or in CI) produces them under `dist/`:
 - `spa-gated-<arch>-unknown-linux-gnu` — the daemon binary, one per arch.
 - `SHA256SUMS` — checksums.
 
-`.github/workflows/release.yml` runs that script on a `v*` tag and uploads the
-artifacts as GitHub release assets; the control plane's deploy role fetches them
+`.github/workflows/release.yml` runs that script on every pull request, to prove
+the gate still builds, and on a `v*` tag uploads the artifacts as GitHub release
+assets; the control plane's deploy role fetches them
 from there (no target-side build).

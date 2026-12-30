@@ -14,10 +14,10 @@ TRIPLE="$(uname -m)-unknown-linux-gnu"
 DIST="$ROOT/dist"
 
 echo "== build BPF object (spa-ebpf, release) =="
-( cd "$ROOT/spa-ebpf" && cargo build --release )
+( cd "$ROOT/spa-ebpf" && cargo build --locked --release )
 
 echo "== build gate daemon (spa-gated, release, $TRIPLE) =="
-( cd "$ROOT/spa-gated" && cargo build --release )
+( cd "$ROOT/spa-gated" && cargo build --locked --release )
 
 rm -rf "$DIST"
 mkdir -p "$DIST"
