@@ -76,11 +76,11 @@ inbound IPv4/IPv6 packet:
    any userland crypto runs — a flood cannot induce verification work.
 3. **Everything else:** `XDP_PASS`.
 
-**TC / conntrack (flow persistence):** the authorization pinhole is deliberately
-sub-second (§5). To let *established* connections outlive it, the data path
+**TC / conntrack (flow persistence):** the authorization pinhole is
+short (§5). To let *established* connections outlive it, the data path
 consults kernel connection tracking (`bpf_ct_lookup`, requires `nf_conntrack`).
 The pinhole admits the `SYN`; conntrack then recognizes every subsequent packet of
-that flow as `ESTABLISHED` and passes it — even after the pinhole has slammed shut.
+that flow as `ESTABLISHED` and passes it — even after the pinhole has closed.
 Hosts without conntrack fall back to a pinned established-4-tuple map populated by
 a companion TC hook on the first observed `SYN-ACK`. **Conntrack is the supported
 path; `nf_conntrack` is a documented deployment prerequisite.**
@@ -107,7 +107,7 @@ A Rust **library** with a thin **CLI** and a **sidecar** wrapper. The library is
 the integration surface: any application can call `spa_client::knock(target,
 services)` before it dials. The sidecar wrapper (`knock then exec <command>`)
 covers everything that can't be recompiled — it sends the packet, waits for the
-sub-second handoff, and `exec`s the real client. Stateless.
+port to open, and `exec`s the real client. Stateless.
 
 The CLI also covers **descriptor-driven provisioning**, so a client never has to
 hand-transcribe a gate's parameters: `gen-client` mints a client identity, and
@@ -207,23 +207,20 @@ tracking tokens) lives in the consuming system, not in spa-device.
 
 ---
 
-## 5. Authorization lifetime — the micro-pinhole
+## 5. Authorization lifetime — the pinhole
 
-A long grant is a vulnerability. On CGNAT (cellular, corporate egress), a
-multi-second pinhole for a shared public egress IP exposes the protected port to
-**every other host behind that NAT** for the duration.
+A long grant is a vulnerability. On CGNAT (cellular, corporate egress), the
+pinhole for a shared public egress IP exposes the protected port to **every other
+host behind that NAT** for the duration: the grant is scoped to the source
+address and the requested ports, not to one connection.
 
-**The grant is sub-second** (~300–500 ms, tunable) — long enough only for the
-knock to be immediately followed by the connection's `SYN`. Connection
-*persistence* is decoupled from the grant: once the `SYN` is admitted, conntrack
-carries the established flow indefinitely (§3.1), so the pinhole can close
-immediately while the session continues. Where the kernel supports it, the grant
-is additionally **scoped to the connecting 4-tuple**, so even same-NAT neighbors
-cannot ride it (they cannot predict the client's ephemeral source port, and the
-grant is bound to it).
-
-Net effect: the exposure window is hundreds of milliseconds, narrowly scoped, and
-established sessions are unaffected by its closing.
+**The grant lasts 30 seconds**, a constant of the gate (`PINHOLE_NANOS`) and not a
+setting. It has to outlast the longest gap between a client's packets to a cloaked
+control plane: the OpenZiti tunneler polls its controller about every 25 seconds,
+and a shorter grant drops that poll and tears the channel down. Connection
+*persistence* is decoupled from the grant: once the `SYN` is admitted, the
+established flow is carried past it (§3.1), so the pinhole can close while the
+session continues.
 
 ---
 
@@ -273,7 +270,6 @@ bundle the control plane produces:
 ```
 generation = 42                         # monotonic; older is rejected (anti-rollback)
 cipher_suite = "fips" | "modern"
-pinhole_ms = 400
 skew_seconds = 2
 
 [[protected]]   proto = "tcp"; ports = [22, 8443]        # cloak any number of services
@@ -391,7 +387,7 @@ The product is generic; these are configurations, not separate builds.
 | Knock relay to another gate | Payload binds `gate_id`; encrypted to the gate's key |
 | Knock relay to another port | Payload binds `requested_ports`; policy-checked per client |
 | Packet inspection / SPA fingerprinting | Knock is AEAD-encrypted — opaque, indistinguishable from noise |
-| CGNAT neighbor piggyback | Sub-second pinhole + 4-tuple-scoped grant; conntrack carries the session |
+| CGNAT neighbor piggyback | Limited, not prevented: a neighbor behind the same address can connect while the 30-second pinhole is open |
 | Cluster brick / bootstrap loop | Audited `static_rule` break-glass; configurable fail-open |
 | Compromised client key | Per-key revocation in the trust backend; forward secrecy from ephemeral ECDH |
 
