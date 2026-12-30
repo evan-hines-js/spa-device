@@ -32,7 +32,7 @@ fn client(cp: &ControlPlane) -> Result<reqwest::blocking::Client, Box<dyn Error>
         .timeout(Duration::from_secs(10));
     if let Some(ca) = &cp.ca_cert {
         let pem = std::fs::read(ca).map_err(|e| format!("control-plane ca_cert {ca}: {e}"))?;
-        b = b.add_root_certificate(reqwest::Certificate::from_pem(&pem)?);
+        b = b.tls_certs_only([reqwest::Certificate::from_pem(&pem)?]);
     }
     Ok(b.build()?)
 }
