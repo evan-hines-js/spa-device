@@ -101,7 +101,6 @@ cat > gated.toml <<EOF
 interface = "veth1"
 knock_port = $KNOCK_PORT
 bpf_object = "$OBJ"
-pinhole_ms = 1000
 skew_seconds = 30
 config_anchor_hex = "$ANCHOR_PUB"
 bundle_path = "$WORK/fetched.bundle"

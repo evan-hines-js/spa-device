@@ -68,7 +68,6 @@ cat > "$WORK/gated.toml" <<EOF
 interface = "veth1"
 knock_port = $KNOCK_PORT
 bpf_object = "$OBJ"
-pinhole_ms = 30000
 skew_seconds = 30
 protected_ports = [$PORT]
 EOF

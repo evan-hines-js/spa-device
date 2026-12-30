@@ -13,6 +13,7 @@ KNOCK_PORT=62201
 GW=10.206.0.1
 GATE=10.206.0.2
 FAILS=0
+CLOSED=31  # seconds after a knock when its port has closed: past the gate's PINHOLE_NANOS
 
 CLI="$ROOT/target/debug/spa-client"
 GATED="$ROOT/spa-gated/target/debug/spa-gated"
@@ -56,7 +57,6 @@ cat > "$WORK/gated.toml" <<EOF
 interface = "veth1"
 knock_port = $KNOCK_PORT
 bpf_object = "$OBJ"
-pinhole_ms = 1000
 skew_seconds = 30
 protected_ports = [$PORT]
 $(grep -E '^(suite|gate_private_hex|gate_id_hex)' "$WORK/legit.gate.toml")
@@ -73,7 +73,7 @@ echo "== assertions =="
 assert "no knock is cloaked" BLOCKED "$(connect)"
 "$CLI" enroll-knock "$GATE:$KNOCK_PORT" "$WORK/legit.knock" "$WORK/tok.enroll" >/dev/null; sleep 0.4
 assert "one-time token opens the port" CONNECTED "$(connect)"
-sleep 1.5  # let the grant expire
+sleep "$CLOSED"
 "$CLI" enroll-knock "$GATE:$KNOCK_PORT" "$WORK/legit.knock" "$WORK/tok.enroll" >/dev/null; sleep 0.4
 assert "reused token is rejected (burned)" BLOCKED "$(connect)"
 assert "exactly one enrollment accepted" 1 "$(grep -c '"outcome":"open"' "$WORK/gated.log")"

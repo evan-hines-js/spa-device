@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Conntrack-handoff test (run on the Linux build host).
 #
-# Proves an established connection outlives the micro-pinhole: with a 1s pinhole,
-# a ~6s slow download started right after a knock must complete in full (the flow
+# Proves an established connection outlives the 30s pinhole:
+# a ~40s slow download started right after a knock must complete in full (the flow
 # table keeps it alive after the grant expires), while a NEW connection started
 # after the pinhole is dropped (proving the pinhole really closed).
 set -u
@@ -14,7 +14,7 @@ KNOCK_PORT=62201
 GW=10.201.0.1
 GATE=10.201.0.2
 FAILS=0
-SIZE=300000
+SIZE=2000000
 
 CLI="$ROOT/target/debug/spa-client"
 GATED="$ROOT/spa-gated/target/debug/spa-gated"
@@ -58,7 +58,6 @@ cat > "$WORK/gated.toml" <<EOF
 interface = "veth1"
 knock_port = $KNOCK_PORT
 bpf_object = "$OBJ"
-pinhole_ms = 1000
 skew_seconds = 30
 protected_ports = [$PORT]
 EOF
@@ -69,10 +68,10 @@ sleep 3
 
 assert() { if [ "$2" = "$3" ]; then echo "  PASS: $1"; else echo "  FAIL: $1 (expected $2, got $3)"; FAILS=$((FAILS + 1)); fi; }
 
-echo "== assertions (pinhole = 1s) =="
-# Knock, then immediately start a ~6s download (50 KB/s) that spans the pinhole.
+echo "== assertions =="
+# Knock, then immediately start a ~40s download (50 KB/s) that spans the pinhole.
 "$CLI" knock "$GATE:$KNOCK_PORT" "$WORK/legit.knock" >/dev/null
-curl --limit-rate 50k -s --max-time 30 -o "$WORK/out.bin" "http://$GATE:$PORT/big.bin"
+curl --limit-rate 50k -s --max-time 90 -o "$WORK/out.bin" "http://$GATE:$PORT/big.bin"
 GOT=$(stat -c %s "$WORK/out.bin" 2>/dev/null || echo 0)
 assert "slow download survives pinhole close" "$SIZE" "$GOT"
 

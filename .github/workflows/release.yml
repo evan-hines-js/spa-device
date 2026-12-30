@@ -23,22 +23,15 @@ jobs:
           rustup toolchain install nightly --profile minimal --component rust-src
           rustup default nightly
 
+      # Its own release, which carries the LLVM it needs.
       - name: Install bpf-linker
-        run: cargo install bpf-linker
-
-      - name: Repair LLVM shared-lib shim (BUILD.md workaround)
+        env:
+          VERSION: v0.13.0
+          SHA256: 0e9b2b30f68898177f1cb6f0ecbfa909a82479473a49a0ef66529fd088e3e410
         run: |
-          lib="$(rustc --print sysroot)/lib"
-          cd "$lib"
-          for f in libLLVM-*-rust-*-nightly.so; do
-            [ -e "$f" ] || continue
-            # Some nightlies ship this name as a GNU ld linker script, which
-            # dlopen can't load — point it at the real shared object.
-            if file "$f" | grep -qi 'text'; then
-              real="$(ls libLLVM.so.*-rust-*-nightly 2>/dev/null | head -1)"
-              [ -n "$real" ] && ln -sf "$real" "$f" && echo "linked $f -> $real"
-            fi
-          done
+          curl -fsSLo "$RUNNER_TEMP/bpf-linker.tar.zst" "https://github.com/aya-rs/bpf-linker/releases/download/$VERSION/bpf-linker-x86_64-unknown-linux-musl.tar.zst"
+          echo "$SHA256  $RUNNER_TEMP/bpf-linker.tar.zst" | sha256sum --check
+          tar -xf "$RUNNER_TEMP/bpf-linker.tar.zst" -C ~/.cargo/bin
 
       - name: Build gate artifacts
         run: bash scripts/build-gate-release.sh
@@ -48,6 +41,21 @@ jobs:
           name: gate
           path: dist/
           if-no-files-found: error
+
+      - name: Test
+        run: cargo test --locked --workspace
+
+      # Each loads the gate into this machine's kernel, on an interface of its
+      # own, and knocks on it.
+      - name: Test end to end
+        run: |
+          failed=
+          for script in scripts/e2e-*.sh; do
+            echo "::group::$script"
+            bash "$script" || failed="$failed $script"
+            echo "::endgroup::"
+          done
+          [ -z "$failed" ] || { echo "::error::failed:$failed"; exit 1; }
 
   publish:
     if: startsWith(github.ref, 'refs/tags/')

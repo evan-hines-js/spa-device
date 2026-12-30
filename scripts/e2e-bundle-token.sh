@@ -15,6 +15,7 @@ KNOCK_PORT=62201
 GW=10.207.0.1
 GATE=10.207.0.2
 FAILS=0
+CLOSED=31  # seconds after a knock when its port has closed: past the gate's PINHOLE_NANOS
 
 CLI="$ROOT/target/debug/spa-client"
 GATED="$ROOT/spa-gated/target/debug/spa-gated"
@@ -71,7 +72,6 @@ cat > "$WORK/gated.toml" <<EOF
 interface = "veth1"
 knock_port = $KNOCK_PORT
 bpf_object = "$OBJ"
-pinhole_ms = 1000
 skew_seconds = 30
 config_anchor_hex = "$ANCHOR_PUB"
 bundle_path = "$WORK/policy.bundle"
@@ -89,7 +89,7 @@ echo "== assertions =="
 assert "no knock is cloaked" BLOCKED "$(connect)"
 enroll "$WORK/tok1.enroll"
 assert "in-bundle token opens the port" CONNECTED "$(connect)"
-sleep 1.5  # let the grant expire
+sleep "$CLOSED"
 enroll "$WORK/tok1.enroll"
 assert "reused in-bundle token is burned" BLOCKED "$(connect)"
 
@@ -97,7 +97,6 @@ assert "reused in-bundle token is burned" BLOCKED "$(connect)"
 make_bundle 2 "$WORK/tok2.token.toml" "$WORK/policy.bundle"; sleep 3
 enroll "$WORK/tok1.enroll"
 assert "dropped token stays dead after reload" BLOCKED "$(connect)"
-sleep 1.5
 enroll "$WORK/tok2.enroll"
 assert "new in-bundle token works after reload" CONNECTED "$(connect)"
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fail-closed test (run on the Linux build host).
 #
-# Proves the port stays closed when the daemon dies. With a 1s pinhole: knock and
+# Proves the port stays closed when the daemon dies. Knock and
 # connect (works), then kill -9 the daemon so XDP detaches. After the grant has
 # expired, a new connection must still be DROPPED by the nftables floor (fail
 # closed). Without the floor this would CONNECT (port exposed) — that is the bug
@@ -15,6 +15,7 @@ KNOCK_PORT=62201
 GW=10.202.0.1
 GATE=10.202.0.2
 FAILS=0
+CLOSED=31  # seconds after a knock when its port has closed: past the gate's PINHOLE_NANOS
 
 CLI="$ROOT/target/debug/spa-client"
 GATED="$ROOT/spa-gated/target/debug/spa-gated"
@@ -56,7 +57,6 @@ cat > "$WORK/gated.toml" <<EOF
 interface = "veth1"
 knock_port = $KNOCK_PORT
 bpf_object = "$OBJ"
-pinhole_ms = 1000
 skew_seconds = 30
 protected_ports = [$PORT]
 EOF
@@ -75,7 +75,7 @@ assert "valid knock connects" CONNECTED "$(connect)"
 
 # Kill the daemon hard: XDP detaches, nftables floor must remain.
 sudo pkill -9 -f "spa-gated $WORK"
-sleep 2  # > pinhole, so the allow4 entry has expired
+sleep "$CLOSED"  # the allow4 entry has expired too
 XDP="$(sudo ip netns exec "$NS" ip link show veth1 | grep -c xdp)"
 assert "XDP detached after kill -9" 0 "$XDP"
 assert "port still cloaked (fail closed)" BLOCKED "$(connect)"

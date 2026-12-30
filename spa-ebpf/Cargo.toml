@@ -11,7 +11,7 @@ license = "MIT OR Apache-2.0"
 # spa-ebpf-common. See DESIGN.md §3.
 
 [dependencies]
-aya-ebpf = "0.1"
+aya-ebpf = "0.3"
 spa-ebpf-common = { path = "../spa-ebpf-common" }
 
 [[bin]]

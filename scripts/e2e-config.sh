@@ -14,6 +14,7 @@ KNOCK_PORT=62201
 GW=10.203.0.1
 GATE=10.203.0.2
 FAILS=0
+CLOSED=31  # seconds after a knock when its port has closed: past the gate's PINHOLE_NANOS
 
 CLI="$ROOT/target/debug/spa-client"
 GATED="$ROOT/spa-gated/target/debug/spa-gated"
@@ -68,7 +69,6 @@ cat > "$WORK/gated.toml" <<EOF
 interface = "veth1"
 knock_port = $KNOCK_PORT
 bpf_object = "$OBJ"
-pinhole_ms = 1000
 skew_seconds = 30
 config_anchor_hex = "$ANCHOR_PUB"
 bundle_path = "$WORK/policy.bundle"
@@ -87,8 +87,7 @@ knock
 assert "gen1: authorized client connects" CONNECTED "$(connect)"
 
 # gen 2 revokes the client (empty client set)
-make_bundle 2 "$empty_block" "$WORK/policy.bundle"; sleep 3
-sleep 2  # let gen1's grant expire
+make_bundle 2 "$empty_block" "$WORK/policy.bundle"; sleep "$CLOSED"
 knock
 assert "gen2 hot-reload revokes the client" BLOCKED "$(connect)"
 

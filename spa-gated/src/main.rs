@@ -16,7 +16,7 @@ use std::net::UdpSocket;
 use std::time::Duration;
 
 use aya::maps::{Array as BpfArray, HashMap as BpfHashMap, MapData};
-use aya::programs::{Xdp, XdpFlags};
+use aya::programs::{Xdp, XdpMode};
 use aya::Ebpf;
 
 use spa_common::{Suite, GATE_ID_LEN};
@@ -133,7 +133,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         // stale attach. Safe: the knock-port bind above is a single-instance
         // lock, so by here anything still on the NIC is genuinely orphaned.
         clear_stale_xdp(&cfg.interface);
-        prog.attach(&cfg.interface, XdpFlags::SKB_MODE)
+        let iface = std::ffi::CString::new(cfg.interface.as_str())?;
+        prog.attach(iface.as_c_str(), XdpMode::Skb)
             .map_err(|e| format!("attach XDP to {}: {e}", cfg.interface))?;
     }
 
@@ -143,7 +144,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             BpfArray::try_from(ebpf.map_mut("CONFIG").ok_or("missing map CONFIG")?)?;
         config.set(
             0,
-            KernelConfig {
+            &KernelConfig {
                 knock_port: cfg.knock_port,
                 _pad: [0; 6],
             },
@@ -155,7 +156,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut protected: BpfHashMap<MapData, u16, u8> =
         BpfHashMap::try_from(ebpf.take_map("PROTECTED").ok_or("missing map PROTECTED")?)?;
     for p in &ports {
-        protected.insert(*p, 1u8, 0)?;
+        protected.insert(p, &1u8, 0)?;
     }
 
     if cfg.nftables_floor {
@@ -364,7 +365,7 @@ fn watch_bundle(
         trust.set_tokens(&b.tokens);
         let new_ports: HashSet<u16> = b.protected_ports.iter().copied().collect();
         for p in new_ports.difference(&known_ports) {
-            let _ = protected.insert(*p, 1u8, 0);
+            let _ = protected.insert(p, &1u8, 0);
         }
         for p in known_ports.difference(&new_ports) {
             let _ = protected.remove(p);

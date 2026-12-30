@@ -7,7 +7,7 @@ authorization with one signed, encrypted packet.
 Until a valid knock arrives, protected ports are dropped in the NIC driver
 (`XDP_DROP`) — no `RST`, no banner, no response. A port scanner can't tell the
 port (or the host) exists. A single authenticated UDP packet then opens it, for
-that source only, for a fraction of a second; the established connection persists
+that source only, for 30 seconds; the established connection persists
 via conntrack. It's the modern successor to port knocking: one packet instead of
 a sequence, real authenticated encryption instead of a guessable knock, and an
 in-kernel data path that holds up under load.
@@ -94,7 +94,6 @@ cat > gated.toml <<EOF
 interface       = "eth0"
 knock_port      = 62201
 bpf_object      = "/path/to/spa-ebpf/target/bpfel-unknown-none/release/spa-gate"
-pinhole_ms      = 400
 skew_seconds    = 2
 protected_ports = [22]
 EOF
@@ -167,7 +166,7 @@ let stream = knocker
 | `gate_private_hex` | the gate's 32-byte private key |
 | `gate_id_hex` | 16-byte gate identity (anti-relay) |
 | `protected_ports` | TCP ports to cloak |
-| `pinhole_ms` / `skew_seconds` | grant window / knock timestamp tolerance |
+| `skew_seconds` | knock timestamp tolerance |
 | `nftables_floor` | install the fail-closed floor (default `true`) |
 | `[[client]]` | authorized clients: `thumbprint_hex`, `public_key_hex`, `ports` |
 | `[[token]]` | one-time PSK enrollment tokens: `token_id_hex`, `secret_hex`, `ports` |

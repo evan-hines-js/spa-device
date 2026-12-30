@@ -25,27 +25,12 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y \
   --profile minimal --default-toolchain nightly
 rustup component add rust-src --toolchain nightly
 
-# bpf-linker MUST use the LLVM that ships with the Rust toolchain (it has to
-# match rustc's LLVM exactly, or it can't read rustc's bitcode). Install it with
-# a CLEAN env — no LLVM_SYS_*_PREFIX, no system llvm-config in PATH — so it builds
-# with aya-rustc-llvm-proxy against the toolchain LLVM instead of a system one:
-cargo install bpf-linker
+# bpf-linker's own release carries the LLVM it needs; building it from source
+# needs a matching LLVM installed. For another architecture, take its file from
+# https://github.com/aya-rs/bpf-linker/releases
+curl -LO https://github.com/aya-rs/bpf-linker/releases/latest/download/bpf-linker-x86_64-unknown-linux-musl.tar.zst
+tar -xf bpf-linker-x86_64-unknown-linux-musl.tar.zst -C ~/.cargo/bin
 ```
-
-### LLVM linker-script workaround
-
-The proxy `dlopen`s `libLLVM-<major>-rust-<ver>.so` from the toolchain `lib/`, but
-on current nightlies that file is a **GNU ld linker script** (`INPUT(...)`), which
-`dlopen` cannot load — you'll see `unable to open LLVM shared lib ... dlopen
-failed`. Symlink the name to the real shared object:
-
-```
-cd ~/.rustup/toolchains/nightly-*/lib
-# adjust versions to match what's there (see: ls libLLVM*)
-ln -sf libLLVM.so.22.1-rust-1.98.0-nightly libLLVM-22-rust-1.98.0-nightly.so
-```
-
-Re-apply after a toolchain update if the warning returns.
 
 ### Build
 
