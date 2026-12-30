@@ -8,7 +8,7 @@ license = "MIT OR Apache-2.0"
 # userland loader. Kept tiny and repr(C) so both sides agree on the byte layout.
 # The `user` feature adds aya::Pod impls for the loader side only.
 [dependencies]
-aya = { version = "0.13", optional = true }
+aya = { version = "0.16", optional = true }
 
 [features]
 user = ["dep:aya"]

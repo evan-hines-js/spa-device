@@ -145,7 +145,7 @@ impl GateWriter for BpfGateWriter {
         }
         // A failed map write just means this knock doesn't open the port; the
         // client can retry. Never panic in the hot path.
-        let _ = self.allow.insert(addr_key(source), grant, 0);
+        let _ = self.allow.insert(&addr_key(source), &grant, 0);
         if self.nft_floor {
             crate::nft::allow(source, ttl_nanos.div_ceil(1_000_000_000));
         }
