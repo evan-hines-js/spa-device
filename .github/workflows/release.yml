@@ -49,6 +49,21 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+      - name: Test
+        run: cargo test --locked --workspace
+
+      # Each loads the gate into this machine's kernel, on an interface of its
+      # own, and knocks on it.
+      - name: Test end to end
+        run: |
+          failed=
+          for script in scripts/e2e-*.sh; do
+            echo "::group::$script"
+            bash "$script" || failed="$failed $script"
+            echo "::endgroup::"
+          done
+          [ -z "$failed" ] || { echo "::error::failed:$failed"; exit 1; }
+
   publish:
     if: startsWith(github.ref, 'refs/tags/')
     needs: build
