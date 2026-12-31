@@ -16,7 +16,7 @@ jobs:
       contents: read
       security-events: write
       pull-requests: write
-    uses: evan-hines-js/rust-pipeline/.github/workflows/update-watch.yml@bbbda0959861032080e4b5cd0d5249b1eba4ab2e
+    uses: evan-hines-js/rust-pipeline/.github/workflows/update-watch.yml@70de7fcacf362c53be6c7c10c84a56c52eba2345
     with:
       # The kernel program builds only for the BPF target: release.yml builds it on the pull request.
       untested: '["spa-ebpf"]'
